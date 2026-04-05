@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  FirebaseDatabase.instanceFor(
+    app: Firebase.app(),
+    databaseURL: 'https://the-best-ranking-player-default-rtdb.firebaseio.com',
+  ).setLoggingEnabled(true);
   runApp(const MyApp());
 }
 
@@ -17,6 +21,8 @@ class User {
   final String firstName;
   final String lastName;
   final String? secondLastName;
+  final String? sexo;
+  final DateTime? fechaNacimiento;
   final DateTime createdAt;
 
   String get fullName => secondLastName != null && secondLastName!.isNotEmpty
@@ -29,6 +35,8 @@ class User {
     required this.firstName,
     required this.lastName,
     this.secondLastName,
+    this.sexo,
+    this.fechaNacimiento,
     required this.createdAt,
   });
 
@@ -38,6 +46,8 @@ class User {
       'firstName': firstName,
       'lastName': lastName,
       'secondLastName': secondLastName,
+      'sexo': sexo,
+      'fechaNacimiento': fechaNacimiento?.toIso8601String(),
       'createdAt': createdAt,
       'fullName': fullName,
     };
@@ -50,8 +60,34 @@ class User {
       firstName: map['firstName'] ?? '',
       lastName: map['lastName'] ?? '',
       secondLastName: map['secondLastName'],
+      sexo: map['sexo'],
+      fechaNacimiento: map['fechaNacimiento'] != null
+          ? DateTime.tryParse(map['fechaNacimiento'])
+          : null,
       createdAt: map['createdAt']?.toDate() ?? DateTime.now(),
     );
+  }
+}
+
+
+// Servicio para Realtime Database
+class DatabaseService {
+  static final FirebaseDatabase db = FirebaseDatabase.instanceFor(
+    app: Firebase.app(),
+    databaseURL: 'https://the-best-ranking-player-default-rtdb.firebaseio.com',
+  );
+
+  static Future<Map<String, String>> getSexoOptions() async {
+    try {
+      final snapshot = await db.ref('Sexo').get();
+      if (snapshot.exists && snapshot.value != null) {
+        final data = Map<String, dynamic>.from(snapshot.value as Map);
+        return data.map((key, value) => MapEntry(key, value.toString()));
+      }
+    } catch (e) {
+      // fallback si falla la conexión
+    }
+    return {'Masculino': 'M', 'Femenino': 'F'};
   }
 }
 
@@ -93,7 +129,6 @@ class Player {
 class AuthService {
   static final AuthService _instance = AuthService._internal();
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   factory AuthService() {
     return _instance;
@@ -107,24 +142,72 @@ class AuthService {
     required String firstName,
     required String lastName,
     String? secondLastName,
+    String? sexo,
+    DateTime? fechaNacimiento,
   }) async {
     try {
       UserCredential userCredential = await _auth
           .createUserWithEmailAndPassword(email: email, password: password);
 
+      final uid = userCredential.user!.uid;
+
+      // Generar clave secuencial tipo "usuario001", "usuario002"...
+      final usersSnapshot = await DatabaseService.db.ref('Usuario').get();
+      int count = 1;
+      if (usersSnapshot.exists && usersSnapshot.value != null) {
+        final data = Map<String, dynamic>.from(usersSnapshot.value as Map);
+        count = data.length + 1;
+      }
+      final userKey = 'usuario${count.toString().padLeft(3, '0')}';
+
+      // Formato de fecha yyyy-MM-dd
+      String fechaStr = '';
+      if (fechaNacimiento != null) {
+        fechaStr =
+            '${fechaNacimiento.year}-${fechaNacimiento.month.toString().padLeft(2, '0')}-${fechaNacimiento.day.toString().padLeft(2, '0')}';
+      }
+
+      // Guardar en Realtime Database bajo el nodo "Usuario"
+      // ignore: avoid_print
+      print('--- REGISTRO DE USUARIO ---');
+      // ignore: avoid_print
+      print('Clave generada: "$userKey"');
+      // ignore: avoid_print
+      print('nombreUsuario: "$email"');
+      // ignore: avoid_print
+      print('contraseña: "$password"');
+      // ignore: avoid_print
+      print('nombre: "$firstName"');
+      // ignore: avoid_print
+      print('primerApellido: "$lastName"');
+      // ignore: avoid_print
+      print('segundoApellido: "${secondLastName ?? ''}"');
+      // ignore: avoid_print
+      print('sexo: "${sexo ?? ''}"');
+      // ignore: avoid_print
+      print('fechaNacimiento: "$fechaStr"');
+      await DatabaseService.db.ref('Usuario/$userKey').set({
+        'contraseña': password,
+        'fechaNacimiento': fechaStr,
+        'nombre': firstName,
+        'nombreUsuario': email,
+        'primerApellido': lastName,
+        'segundoApellido': secondLastName ?? '',
+        'sexo': sexo ?? '',
+      });
+      // ignore: avoid_print
+      print('Usuario guardado en RTDB correctamente.');
+
       User newUser = User(
-        uid: userCredential.user!.uid,
+        uid: uid,
         email: email,
         firstName: firstName,
         lastName: lastName,
         secondLastName: secondLastName,
+        sexo: sexo,
+        fechaNacimiento: fechaNacimiento,
         createdAt: DateTime.now(),
       );
-
-      await _firestore
-          .collection('users')
-          .doc(userCredential.user!.uid)
-          .set(newUser.toMap());
 
       return (true, 'Registro exitoso', newUser);
     } on FirebaseAuthException catch (e) {
@@ -138,46 +221,72 @@ class AuthService {
       }
       return (false, message, null);
     } catch (e) {
-      return (false, 'Error: ${e.toString()}', null);
+      // ignore: avoid_print
+      print('[DEBUG registerUser] ${e.runtimeType}: $e');
+      return (false, 'Error al registrar: ${e.toString()}', null);
     }
   }
 
   Future<(bool success, String message, User? user)> loginUser({
-    required String email,
+    required String username,
     required String password,
   }) async {
     try {
-      UserCredential userCredential = await _auth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-      DocumentSnapshot userDoc = await _firestore
-          .collection('users')
-          .doc(userCredential.user!.uid)
-          .get();
-
-      if (userDoc.exists) {
-        User user = User.fromMap(
-          userDoc.data() as Map<String, dynamic>,
-          userCredential.user!.uid,
-        );
-        return (true, 'Inicio de sesión exitoso', user);
+      // Buscar en RTDB el usuario cuyo nombreUsuario coincida
+      final snapshot = await DatabaseService.db.ref('Usuario').get();
+      if (snapshot.exists && snapshot.value != null) {
+        final allUsers = Map<String, dynamic>.from(snapshot.value as Map);
+        for (final entry in allUsers.entries) {
+          final data = Map<String, dynamic>.from(entry.value as Map);
+          // ignore: avoid_print
+          print('--- REGISTRO EN RTDB: ${entry.key} ---');
+          // ignore: avoid_print
+          print('  [RTDB] nombreUsuario:  "${data['nombreUsuario']}"');
+          // ignore: avoid_print
+          print('  [LOGIN] username:       "$username"');
+          // ignore: avoid_print
+          print('  [COINCIDE nombreUsuario]: ${data['nombreUsuario'] == username}');
+          if (data['nombreUsuario'] == username) {
+            // ignore: avoid_print
+            print('  >>> Usuario encontrado: ${entry.key}');
+            // ignore: avoid_print
+            print('  [RTDB] contraseña:    "${data['contraseña']}"');
+            // ignore: avoid_print
+            print('  [RTDB] nombre:        "${data['nombre']}"');
+            // ignore: avoid_print
+            print('  [RTDB] primerApellido:"${data['primerApellido']}"');
+            // ignore: avoid_print
+            print('  [RTDB] segundoApellido:"${data['segundoApellido']}"');
+            // ignore: avoid_print
+            print('  [RTDB] sexo:          "${data['sexo']}"');
+            // ignore: avoid_print
+            print('  [RTDB] fechaNacimiento:"${data['fechaNacimiento']}"');
+            // ignore: avoid_print
+            print('  [LOGIN] password:      "$password"');
+            // ignore: avoid_print
+            print('  [COINCIDE contraseña]: ${data['contraseña'].toString() == password}');
+            // Verificar contraseña
+            if (data['contraseña'].toString() != password) {
+              return (false, 'Contraseña incorrecta', null);
+            }
+            final user = User(
+              uid: entry.key,
+              email: data['nombreUsuario'] ?? username,
+              firstName: data['nombre'] ?? '',
+              lastName: data['primerApellido'] ?? '',
+              secondLastName: data['segundoApellido'],
+              sexo: data['sexo'],
+              fechaNacimiento: data['fechaNacimiento'] != null &&
+                      (data['fechaNacimiento'] as String).isNotEmpty
+                  ? DateTime.tryParse(data['fechaNacimiento'])
+                  : null,
+              createdAt: DateTime.now(),
+            );
+            return (true, 'Inicio de sesión exitoso', user);
+          }
+        }
       }
-
       return (false, 'Usuario no encontrado', null);
-    } on FirebaseAuthException catch (e) {
-      String message = 'Error al iniciar sesión';
-      if (e.code == 'user-not-found') {
-        message = 'Usuario no encontrado';
-      } else if (e.code == 'wrong-password') {
-        message = 'Contraseña incorrecta';
-      } else if (e.code == 'invalid-email') {
-        message = 'El correo no es válido';
-      } else if (e.code == 'user-disabled') {
-        message = 'El usuario ha sido deshabilitado';
-      }
-      return (false, message, null);
     } catch (e) {
       return (false, 'Error: ${e.toString()}', null);
     }
@@ -230,7 +339,7 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _authService = AuthService();
   bool _isLoading = false;
@@ -239,7 +348,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -250,10 +359,10 @@ class _AuthScreenState extends State<AuthScreen> {
       _isLoading = true;
     });
 
-    String email = _emailController.text.trim();
-    String password = _passwordController.text.trim();
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
 
-    if (email.isEmpty || password.isEmpty) {
+    if (username.isEmpty || password.isEmpty) {
       setState(() {
         _errorMessage = 'Por favor, completa todos los campos';
         _isLoading = false;
@@ -261,24 +370,7 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
-    if (!_isValidEmail(email)) {
-      setState(() {
-        _errorMessage =
-            'Por favor, ingresa un correo válido (ej: usuario@ejemplo.com)';
-        _isLoading = false;
-      });
-      return;
-    }
-
-    if (password.length < 6) {
-      setState(() {
-        _errorMessage = 'La contraseña debe tener al menos 6 caracteres';
-        _isLoading = false;
-      });
-      return;
-    }
-
-    _authService.loginUser(email: email, password: password).then((result) {
+    _authService.loginUser(username: username, password: password).then((result) {
       if (mounted) {
         if (result.$1) {
           Navigator.of(context).pushReplacement(
@@ -317,13 +409,6 @@ class _AuthScreenState extends State<AuthScreen> {
         MaterialPageRoute(builder: (context) => HomeScreen(user: demoUser)),
       );
     }
-  }
-
-  bool _isValidEmail(String email) {
-    final emailRegex = RegExp(
-      r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
-    );
-    return emailRegex.hasMatch(email);
   }
 
   void _goToRegister() {
@@ -376,13 +461,13 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 48),
                   TextField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
+                    controller: _usernameController,
+                    keyboardType: TextInputType.text,
                     decoration: InputDecoration(
                       filled: true,
                       fillColor: Colors.white,
-                      hintText: 'Correo electrónico',
-                      prefixIcon: const Icon(Icons.email),
+                      hintText: 'Nombre de usuario',
+                      prefixIcon: const Icon(Icons.person),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -550,6 +635,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscureConfirmPassword = true;
   String? _errorMessage;
   String? _successMessage;
+  String? _selectedSexo;
+  Map<String, String> _sexoOptions = {};
+  bool _loadingSexo = true;
+  DateTime? _fechaNacimiento;
+
+  @override
+  void initState() {
+    super.initState();
+    DatabaseService.getSexoOptions().then((options) {
+      if (mounted) {
+        setState(() {
+          _sexoOptions = options;
+          _loadingSexo = false;
+        });
+      }
+    });
+  }
+
+  Future<void> _selectFechaNacimiento() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime(now.year - 18, now.month, now.day),
+      firstDate: DateTime(1900),
+      lastDate: now,
+      helpText: 'Selecciona tu fecha de nacimiento',
+      cancelText: 'Cancelar',
+      confirmText: 'Aceptar',
+    );
+    if (picked != null) {
+      setState(() {
+        _fechaNacimiento = picked;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -573,8 +693,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     String lastName = _lastNameController.text.trim();
     String secondLastName = _secondLastNameController.text.trim();
     String email = _emailController.text.trim();
-    String password = _passwordController.text.trim();
-    String confirmPassword = _confirmPasswordController.text.trim();
+    String password = _passwordController.text;
+    String confirmPassword = _confirmPasswordController.text;
 
     if (firstName.isEmpty ||
         lastName.isEmpty ||
@@ -610,6 +730,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
       setState(() {
         _errorMessage =
             'El segundo apellido debe contener solo letras y tener al menos 2 caracteres';
+        _isLoading = false;
+      });
+      return;
+    }
+
+    if (_selectedSexo == null) {
+      setState(() {
+        _errorMessage = 'Por favor, selecciona el sexo';
+        _isLoading = false;
+      });
+      return;
+    }
+
+    if (_fechaNacimiento == null) {
+      setState(() {
+        _errorMessage = 'Por favor, selecciona tu fecha de nacimiento';
         _isLoading = false;
       });
       return;
@@ -655,6 +791,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
           firstName: firstName,
           lastName: lastName,
           secondLastName: secondLastName.isNotEmpty ? secondLastName : null,
+          sexo: _selectedSexo,
+          fechaNacimiento: _fechaNacimiento,
         )
         .then((result) {
           if (mounted) {
@@ -773,6 +911,90 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _loadingSexo
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Center(
+                            child: SizedBox(
+                              height: 24,
+                              width: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                        )
+                      : Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              isExpanded: true,
+                              value: _selectedSexo,
+                              hint: const Row(
+                                children: [
+                                  Icon(Icons.wc, color: Colors.grey),
+                                  SizedBox(width: 12),
+                                  Text('Sexo *', style: TextStyle(color: Colors.grey)),
+                                ],
+                              ),
+                              items: _sexoOptions.entries.map((entry) {
+                                return DropdownMenuItem<String>(
+                                  value: entry.value,
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.wc, color: Colors.grey),
+                                      const SizedBox(width: 12),
+                                      Text(entry.key),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (value) {
+                                setState(() {
+                                  _selectedSexo = value;
+                                });
+                              },
+                            ),
+                          ),
+                        ),
+                  const SizedBox(height: 16),
+                  GestureDetector(
+                    onTap: _selectFechaNacimiento,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 16,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.calendar_today, color: Colors.grey),
+                          const SizedBox(width: 12),
+                          Text(
+                            _fechaNacimiento == null
+                                ? 'Fecha de nacimiento *'
+                                : '${_fechaNacimiento!.day.toString().padLeft(2, '0')}/${_fechaNacimiento!.month.toString().padLeft(2, '0')}/${_fechaNacimiento!.year}',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: _fechaNacimiento == null
+                                  ? Colors.grey
+                                  : Colors.black87,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1649,6 +1871,26 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen>
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => _registrarJugadorIndividual(index),
+                icon: const Icon(Icons.save),
+                label: const Text(
+                  'Registrar Jugador',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  backgroundColor: Colors.deepPurple,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -2133,10 +2375,86 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen>
       );
     }).toList();
 
-    players.sort((a, b) => b.totalPoints.compareTo(a.totalPoints));
+    players.sort((a, b) {
+      final pctCompare = b.pointsPercentage.compareTo(a.pointsPercentage);
+      if (pctCompare != 0) return pctCompare;
+      return b.totalPoints.compareTo(a.totalPoints);
+    });
+
+    // Guardar jugadores en RTDB bajo "RegistroJugadores"
+    _guardarJugadoresEnRTDB();
 
     setState(() {
       showRanking = true;
     });
+  }
+
+  Future<void> _registrarJugadorIndividual(int index) async {
+    final form = playerForms[index];
+    if (form['name'].text.isEmpty ||
+        form['wins'].text.isEmpty ||
+        form['draws'].text.isEmpty ||
+        form['losses'].text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Por favor completa todos los campos del jugador'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    try {
+      final ref = DatabaseService.db.ref('RegistroJugadores');
+      await ref.push().set({
+        'nombre': form['name'].text,
+        'victorias': int.parse(form['wins'].text),
+        'empates': int.parse(form['draws'].text),
+        'derrotas': int.parse(form['losses'].text),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Jugador "${form['name'].text}" registrado correctamente'),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al registrar: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _guardarJugadoresEnRTDB() async {
+    try {
+      final ref = DatabaseService.db.ref('RegistroJugadores');
+      // ignore: avoid_print
+      print('--- GUARDANDO JUGADORES EN RTDB ---');
+      for (final player in players) {
+        final nuevoRegistro = ref.push();
+        await nuevoRegistro.set({
+          'nombre': player.name,
+          'victorias': player.wins,
+          'empates': player.draws,
+          'derrotas': player.losses,
+        });
+        // ignore: avoid_print
+        print('Jugador guardado: ${player.name} | V:${player.wins} E:${player.draws} D:${player.losses}');
+      }
+      // ignore: avoid_print
+      print('Todos los jugadores guardados correctamente.');
+    } catch (e) {
+      // ignore: avoid_print
+      print('Error al guardar jugadores: $e');
+    }
   }
 }

@@ -14,7 +14,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '965531708262',
     projectId: 'the-best-ranking-player',
     authDomain: 'the-best-ranking-player.firebaseapp.com',
-    databaseURL: 'https://the-best-ranking-player.firebaseio.com',
+    databaseURL: 'https://the-best-ranking-player-default-rtdb.firebaseio.com',
     storageBucket: 'the-best-ranking-player.firebasestorage.app',
   );
 
@@ -23,7 +23,7 @@ class DefaultFirebaseOptions {
     appId: '1:965531708262:android:abc123def456',
     messagingSenderId: '965531708262',
     projectId: 'the-best-ranking-player',
-    databaseURL: 'https://the-best-ranking-player.firebaseio.com',
+    databaseURL: 'https://the-best-ranking-player-default-rtdb.firebaseio.com',
     storageBucket: 'the-best-ranking-player.firebasestorage.app',
   );
 
@@ -32,7 +32,7 @@ class DefaultFirebaseOptions {
     appId: '1:965531708262:ios:abc123def456',
     messagingSenderId: '965531708262',
     projectId: 'the-best-ranking-player',
-    databaseURL: 'https://the-best-ranking-player.firebaseio.com',
+    databaseURL: 'https://the-best-ranking-player-default-rtdb.firebaseio.com',
     storageBucket: 'the-best-ranking-player.firebasestorage.app',
     iosClientId: '965531708262-abc123def456.apps.googleusercontent.com',
     iosBundleId: 'com.example.theBestRankingPlayer',
@@ -44,7 +44,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '965531708262',
     projectId: 'the-best-ranking-player',
     authDomain: 'the-best-ranking-player.firebaseapp.com',
-    databaseURL: 'https://the-best-ranking-player.firebaseio.com',
+    databaseURL: 'https://the-best-ranking-player-default-rtdb.firebaseio.com',
     storageBucket: 'the-best-ranking-player.firebasestorage.app',
   );
 }
