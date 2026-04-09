@@ -145,48 +145,64 @@ class AuthService {
     String? sexo,
     DateTime? fechaNacimiento,
   }) async {
+    // ignore: avoid_print
+    print('========== [REGISTRO] INICIO ==========');
+    // ignore: avoid_print
+    print('[PASO 1] Datos recibidos:');
+    // ignore: avoid_print
+    print('  email        = "$email"');
+    // ignore: avoid_print
+    print('  password     = "${password.isEmpty ? "(vacío)" : "(${password.length} chars)"}"');
+    // ignore: avoid_print
+    print('  firstName    = "$firstName"');
+    // ignore: avoid_print
+    print('  lastName     = "$lastName"');
+    // ignore: avoid_print
+    print('  secondLast   = "${secondLastName ?? "(null)"}"');
+    // ignore: avoid_print
+    print('  sexo         = "${sexo ?? "(null)"}"');
+    // ignore: avoid_print
+    print('  fechaNac     = "${fechaNacimiento?.toIso8601String() ?? "(null)"}"');
+
     try {
+      // ignore: avoid_print
+      print('[PASO 2] Intentando crear usuario en Firebase Auth...');
       UserCredential userCredential = await _auth
           .createUserWithEmailAndPassword(email: email, password: password);
-
       final uid = userCredential.user!.uid;
+      // ignore: avoid_print
+      print('[PASO 2] OK - UID: $uid');
 
-      // Generar clave secuencial tipo "usuario001", "usuario002"...
+      // ignore: avoid_print
+      print('[PASO 3] Leyendo nodo "Usuario" en RTDB...');
       final usersSnapshot = await DatabaseService.db.ref('Usuario').get();
       int count = 1;
       if (usersSnapshot.exists && usersSnapshot.value != null) {
         final data = Map<String, dynamic>.from(usersSnapshot.value as Map);
         count = data.length + 1;
+        // ignore: avoid_print
+        print('[PASO 3] OK - Usuarios existentes: ${data.length}, nuevo count: $count');
+      } else {
+        // ignore: avoid_print
+        print('[PASO 3] OK - Nodo vacío, count: 1');
       }
       final userKey = 'usuario${count.toString().padLeft(3, '0')}';
+      // ignore: avoid_print
+      print('[PASO 3] Clave generada: "$userKey"');
 
-      // Formato de fecha yyyy-MM-dd
+      // ignore: avoid_print
+      print('[PASO 4] Formateando fecha de nacimiento...');
       String fechaStr = '';
       if (fechaNacimiento != null) {
         fechaStr =
             '${fechaNacimiento.year}-${fechaNacimiento.month.toString().padLeft(2, '0')}-${fechaNacimiento.day.toString().padLeft(2, '0')}';
       }
+      // ignore: avoid_print
+      print('[PASO 4] OK - fechaStr: "$fechaStr"');
 
-      // Guardar en Realtime Database bajo el nodo "Usuario"
       // ignore: avoid_print
-      print('--- REGISTRO DE USUARIO ---');
-      // ignore: avoid_print
-      print('Clave generada: "$userKey"');
-      // ignore: avoid_print
-      print('nombreUsuario: "$email"');
-      // ignore: avoid_print
-      print('contraseña: "$password"');
-      // ignore: avoid_print
-      print('nombre: "$firstName"');
-      // ignore: avoid_print
-      print('primerApellido: "$lastName"');
-      // ignore: avoid_print
-      print('segundoApellido: "${secondLastName ?? ''}"');
-      // ignore: avoid_print
-      print('sexo: "${sexo ?? ''}"');
-      // ignore: avoid_print
-      print('fechaNacimiento: "$fechaStr"');
-      await DatabaseService.db.ref('Usuario/$userKey').set({
+      print('[PASO 5] Escribiendo en RTDB -> Usuario/$userKey ...');
+      final dataToSave = {
         'contraseña': password,
         'fechaNacimiento': fechaStr,
         'nombre': firstName,
@@ -194,10 +210,15 @@ class AuthService {
         'primerApellido': lastName,
         'segundoApellido': secondLastName ?? '',
         'sexo': sexo ?? '',
-      });
+      };
       // ignore: avoid_print
-      print('Usuario guardado en RTDB correctamente.');
+      print('[PASO 5] Datos a guardar: $dataToSave');
+      await DatabaseService.db.ref('Usuario/$userKey').set(dataToSave);
+      // ignore: avoid_print
+      print('[PASO 5] OK - Usuario guardado en RTDB correctamente.');
 
+      // ignore: avoid_print
+      print('[PASO 6] Creando objeto User local...');
       User newUser = User(
         uid: uid,
         email: email,
@@ -208,9 +229,15 @@ class AuthService {
         fechaNacimiento: fechaNacimiento,
         createdAt: DateTime.now(),
       );
+      // ignore: avoid_print
+      print('[PASO 6] OK - Registro completado exitosamente.');
+      // ignore: avoid_print
+      print('========== [REGISTRO] FIN ==========');
 
       return (true, 'Registro exitoso', newUser);
     } on FirebaseAuthException catch (e) {
+      // ignore: avoid_print
+      print('[ERROR FirebaseAuthException] code: "${e.code}" | message: "${e.message}"');
       String message = 'Error al registrar';
       if (e.code == 'weak-password') {
         message = 'La contraseña es demasiado débil';
@@ -218,11 +245,17 @@ class AuthService {
         message = 'Este correo ya está registrado';
       } else if (e.code == 'invalid-email') {
         message = 'El correo no es válido';
+      } else if (e.code == 'operation-not-allowed') {
+        message = 'El registro con email/contraseña no está habilitado en Firebase';
       }
       return (false, message, null);
-    } catch (e) {
+    } catch (e, stackTrace) {
       // ignore: avoid_print
-      print('[DEBUG registerUser] ${e.runtimeType}: $e');
+      print('[ERROR catch genérico] tipo: ${e.runtimeType}');
+      // ignore: avoid_print
+      print('[ERROR catch genérico] error: $e');
+      // ignore: avoid_print
+      print('[ERROR catch genérico] stackTrace: $stackTrace');
       return (false, 'Error al registrar: ${e.toString()}', null);
     }
   }
@@ -294,6 +327,25 @@ class AuthService {
 
   Future<(bool success, String message)> resetPassword(String email) async {
     try {
+      // Verificar que el usuario existe en RTDB
+      final snapshot = await DatabaseService.db.ref('Usuario').get();
+      bool foundInRTDB = false;
+      if (snapshot.exists && snapshot.value != null) {
+        final allUsers = Map<String, dynamic>.from(snapshot.value as Map);
+        for (final entry in allUsers.entries) {
+          final data = Map<String, dynamic>.from(entry.value as Map);
+          if (data['nombreUsuario'] == email) {
+            foundInRTDB = true;
+            break;
+          }
+        }
+      }
+
+      if (!foundInRTDB) {
+        return (false, 'No hay cuenta registrada con este correo');
+      }
+
+      // Enviar correo de recuperación via Firebase Auth
       await _auth.sendPasswordResetEmail(email: email);
       return (true, 'Correo de recuperación enviado a $email');
     } on FirebaseAuthException catch (e) {

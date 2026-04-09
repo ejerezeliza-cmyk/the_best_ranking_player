@@ -1,0 +1,34 @@
+{
+  "Categorias": {
+    "ataqueenfrentado": 2,
+    "caraacara": 1
+  },
+  "Sexo": {
+    "Femenino": "F",
+    "Masculino": "M"
+  },
+  "Usuario": {
+    "usuario001": {
+      "nombre": "Juan",
+      "primerApellido": "Pérez",
+      "segundoApellido": "García",
+      "sexo": "M",
+      "fechaNacimiento": "2000-05-15",
+      "nombreUsuario": "jperez",
+      "contraseña": "contraseña123"
+    }
+  },
+  "RegistroJugadores": {
+    "registro001": {
+      "nombreJugador": "jperez",
+      "cantidadVictorias": 0,
+      "cantidadEmpates": 0,
+      "cantidadDerrotas": 0
+    }
+  },
+  "Calificaciones": {
+    "victorias": 3,
+    "empates": 2,
+    "derrotas": 1
+  }
+}
