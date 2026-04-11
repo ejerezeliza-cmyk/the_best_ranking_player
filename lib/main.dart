@@ -265,45 +265,28 @@ class AuthService {
     required String password,
   }) async {
     try {
-      // Buscar en RTDB el usuario cuyo nombreUsuario coincida
+      // Autenticar con Firebase Auth (soporta contraseñas reseteadas)
+      UserCredential userCredential = await _auth.signInWithEmailAndPassword(
+        email: username,
+        password: password,
+      );
+      final uid = userCredential.user!.uid;
+
+      // Buscar datos del usuario en RTDB
       final snapshot = await DatabaseService.db.ref('Usuario').get();
       if (snapshot.exists && snapshot.value != null) {
         final allUsers = Map<String, dynamic>.from(snapshot.value as Map);
         for (final entry in allUsers.entries) {
           final data = Map<String, dynamic>.from(entry.value as Map);
-          // ignore: avoid_print
-          print('--- REGISTRO EN RTDB: ${entry.key} ---');
-          // ignore: avoid_print
-          print('  [RTDB] nombreUsuario:  "${data['nombreUsuario']}"');
-          // ignore: avoid_print
-          print('  [LOGIN] username:       "$username"');
-          // ignore: avoid_print
-          print('  [COINCIDE nombreUsuario]: ${data['nombreUsuario'] == username}');
           if (data['nombreUsuario'] == username) {
-            // ignore: avoid_print
-            print('  >>> Usuario encontrado: ${entry.key}');
-            // ignore: avoid_print
-            print('  [RTDB] contraseña:    "${data['contraseña']}"');
-            // ignore: avoid_print
-            print('  [RTDB] nombre:        "${data['nombre']}"');
-            // ignore: avoid_print
-            print('  [RTDB] primerApellido:"${data['primerApellido']}"');
-            // ignore: avoid_print
-            print('  [RTDB] segundoApellido:"${data['segundoApellido']}"');
-            // ignore: avoid_print
-            print('  [RTDB] sexo:          "${data['sexo']}"');
-            // ignore: avoid_print
-            print('  [RTDB] fechaNacimiento:"${data['fechaNacimiento']}"');
-            // ignore: avoid_print
-            print('  [LOGIN] password:      "$password"');
-            // ignore: avoid_print
-            print('  [COINCIDE contraseña]: ${data['contraseña'].toString() == password}');
-            // Verificar contraseña
+            // Sincronizar contraseña en RTDB si cambió
             if (data['contraseña'].toString() != password) {
-              return (false, 'Contraseña incorrecta', null);
+              await DatabaseService.db
+                  .ref('Usuario/${entry.key}/contraseña')
+                  .set(password);
             }
             final user = User(
-              uid: entry.key,
+              uid: uid,
               email: data['nombreUsuario'] ?? username,
               firstName: data['nombre'] ?? '',
               lastName: data['primerApellido'] ?? '',
@@ -320,6 +303,18 @@ class AuthService {
         }
       }
       return (false, 'Usuario no encontrado', null);
+    } on FirebaseAuthException catch (e) {
+      String message = 'Error al iniciar sesión';
+      if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
+        message = 'Usuario o contraseña incorrectos';
+      } else if (e.code == 'wrong-password') {
+        message = 'Contraseña incorrecta';
+      } else if (e.code == 'invalid-email') {
+        message = 'El correo no es válido';
+      } else if (e.code == 'user-disabled') {
+        message = 'Esta cuenta ha sido deshabilitada';
+      }
+      return (false, message, null);
     } catch (e) {
       return (false, 'Error: ${e.toString()}', null);
     }
