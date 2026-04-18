@@ -367,6 +367,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      debugShowCheckedModeBanner: false,
       title: 'The Best Ranking Player',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
@@ -482,17 +483,19 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
         ),
         child: Center(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(Icons.sports_score, size: 80, color: Colors.white),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'The Best Ranking Player',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 550),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Icon(Icons.sports_score, size: 80, color: Colors.white),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'The Best Ranking Player',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 32,
@@ -654,6 +657,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 ],
               ),
             ),
+          ),
           ),
         ),
       ),
@@ -895,17 +899,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ),
         child: Center(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(Icons.sports_score, size: 80, color: Colors.white),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Crear Cuenta',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 550),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Icon(Icons.sports_score, size: 80, color: Colors.white),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Crear Cuenta',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 32,
@@ -1207,6 +1213,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
           ),
+          ),
         ),
       ),
     );
@@ -1302,17 +1309,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
         ),
         child: Center(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(Icons.lock_reset, size: 80, color: Colors.white),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Recuperar Contraseña',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 550),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Icon(Icons.lock_reset, size: 80, color: Colors.white),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Recuperar Contraseña',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 32,
@@ -1425,6 +1434,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ),
             ),
           ),
+          ),
         ),
       ),
     );
@@ -1482,14 +1492,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         child: Center(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Card(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 700),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Card(
                     elevation: 8,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -1624,6 +1636,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
+          ),
         ),
       ),
     );
@@ -1702,16 +1715,21 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen>
             colors: [Colors.deepPurple.shade900, Colors.deepPurple.shade400],
           ),
         ),
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: isCalculating
-                ? _buildCalculatingView()
-                : (showBestPlayer
-                      ? _buildBestPlayerView()
-                      : (showRanking
-                            ? _buildRankingView()
-                            : _buildRegistrationView())),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 700),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: isCalculating
+                    ? _buildCalculatingView()
+                    : (showBestPlayer
+                          ? _buildBestPlayerView()
+                          : (showRanking
+                                ? _buildRankingView()
+                                : _buildRegistrationView())),
+              ),
+            ),
           ),
         ),
       ),
@@ -1739,32 +1757,37 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen>
                 final num = index + 1;
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: ElevatedButton(
-                    onPressed: () => setState(() {
-                      numberOfPlayers = num;
-                      playerForms = List.generate(
-                        num,
-                        (i) => {
-                          'name': TextEditingController(),
-                          'wins': TextEditingController(),
-                          'draws': TextEditingController(),
-                          'losses': TextEditingController(),
-                        },
-                      );
-                    }),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: Colors.blue,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Text(
-                      '$num Jugador${num > 1 ? 'es' : ''}',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                  child: Center(
+                    child: FractionallySizedBox(
+                      widthFactor: 0.8,
+                      child: ElevatedButton(
+                        onPressed: () => setState(() {
+                          numberOfPlayers = num;
+                          playerForms = List.generate(
+                            num,
+                            (i) => {
+                              'name': TextEditingController(),
+                              'wins': TextEditingController(),
+                              'draws': TextEditingController(),
+                              'losses': TextEditingController(),
+                            },
+                          );
+                        }),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          backgroundColor: Colors.blue,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          '$num Jugador${num > 1 ? 'es' : ''}',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1864,59 +1887,64 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen>
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: form['wins'],
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Colors.white,
-                      hintText: 'Victorias',
-                      prefixIcon: const Icon(Icons.emoji_events),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+            LayoutBuilder(
+              builder: (ctx, box) {
+                final showIcon = box.maxWidth >= 300;
+                return Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: form['wins'],
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white,
+                          hintText: 'Victorias',
+                          prefixIcon: showIcon ? const Icon(Icons.emoji_events) : null,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: form['draws'],
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Colors.white,
-                      hintText: 'Empates',
-                      prefixIcon: const Icon(Icons.handshake),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: form['draws'],
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white,
+                          hintText: 'Empates',
+                          prefixIcon: showIcon ? const Icon(Icons.handshake) : null,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: form['losses'],
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Colors.white,
-                      hintText: 'Derrotas',
-                      prefixIcon: const Icon(Icons.close),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: form['losses'],
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white,
+                          hintText: 'Derrotas',
+                          prefixIcon: showIcon ? const Icon(Icons.close) : null,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -2114,30 +2142,33 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen>
       return const Center(child: Text('No hay jugadores registrados'));
     }
 
+    final sw = MediaQuery.of(context).size.width;
+    final circleSize = (sw * 0.7).clamp(160.0, 280.0);
+    final isSmall = sw < 400;
     final bestPlayer = players.first;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 40),
-        const Text(
+        SizedBox(height: isSmall ? 20 : 40),
+        Text(
           '🏆 Mejor Jugador de la Semana 🏆',
           style: TextStyle(
-            fontSize: 28,
+            fontSize: isSmall ? 20 : 28,
             fontWeight: FontWeight.bold,
             color: Colors.amber,
           ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 60),
+        SizedBox(height: isSmall ? 30 : 60),
         Center(
           child: ScaleTransition(
             scale: _scaleAnimation,
             child: RotationTransition(
               turns: _rotationAnimation,
               child: Container(
-                width: 280,
-                height: 280,
+                width: circleSize,
+                height: circleSize,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
@@ -2154,30 +2185,36 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen>
                   ],
                 ),
                 child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text('👑', style: TextStyle(fontSize: 80)),
-                      const SizedBox(height: 20),
-                      Text(
-                        bestPlayer.name,
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                  child: Padding(
+                    padding: EdgeInsets.all(circleSize * 0.08),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('👑', style: TextStyle(fontSize: isSmall ? 48 : 72)),
+                        SizedBox(height: isSmall ? 8 : 16),
+                        Text(
+                          bestPlayer.name,
+                          style: TextStyle(
+                            fontSize: isSmall ? 16 : 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        '${bestPlayer.totalPoints} puntos (${bestPlayer.pointsPercentageString})',
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                        SizedBox(height: isSmall ? 6 : 12),
+                        Text(
+                          '${bestPlayer.totalPoints} pts\n(${bestPlayer.pointsPercentageString})',
+                          style: TextStyle(
+                            fontSize: isSmall ? 12 : 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
